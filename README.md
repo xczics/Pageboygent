@@ -166,7 +166,7 @@ Releases are published to PyPI by GitHub Actions ([.github/workflows/release.yml
 PyPI Trusted Publishing. To release: bump `version` in `pyproject.toml`, commit, then tag and push:
 
 ```bash
-git tag v0.0.2 && git push origin v0.0.2
+git tag v0.0.3 && git push origin v0.0.3
 ```
 
 The workflow checks that the tag matches the version, runs the tests, builds, publishes to PyPI and creates a GitHub

@@ -1833,29 +1833,38 @@ def create_storage_admin_app() -> Flask:
 
     @app.post("/admin-api/review/preview")
     def review_api_preview() -> Any:
+        """统计所选文献范围里有多少篇可用于综述（不调用大模型）。范围 = collections 与 keys 的并集。"""
+        from .review_pipeline import collect_keys, normalize_keys
+
         payload = request.get_json(silent=True) or {}
         names = [str(n) for n in payload.get("collections") or [] if str(n).strip()]
-        if not names:
-            return jsonify({"ok": False, "error": t("请至少选择一个 Collection。")}), 400
+        picked = normalize_keys(payload.get("keys"))
+        if not names and not picked:
+            return jsonify({"ok": False, "error": t("review:error.no_scope")}), 400
         backend = _review_store().backend
         try:
-            keys = list(dict.fromkeys(k for name in names for k in backend.collection_keys(name)))
+            keys = collect_keys(backend, names, picked)
         except Exception as exc:
             return jsonify({"ok": False, "error": t("review:error.read_collection", error=exc)}), 502
         found = backend.papers_by_keys(keys)
         usable = sum(1 for meta in found.values() if meta["md_path"])
         return jsonify({"ok": True, "items": len(keys), "usable": usable,
-                        "no_fulltext": len(found) - usable, "untracked": len(keys) - len(found)})
+                        "no_fulltext": len(found) - usable, "untracked": len(keys) - len(found),
+                        # 手选的 key 里哪些不在数据库中（拼错或尚未追踪），方便在开跑前改正
+                        "untracked_keys": [k for k in picked if k not in found][:100]})
 
     @app.post("/admin-api/review/create")
     def review_api_create() -> Any:
+        from .review_pipeline import normalize_keys
+
         payload = request.get_json(silent=True) or {}
         names = [str(n).strip() for n in payload.get("collections") or [] if str(n).strip()]
+        picked = normalize_keys(payload.get("keys"))
         topic = str(payload.get("topic") or "").strip()
-        if not names or not topic:
-            return jsonify({"ok": False, "error": t("请选择 Collection 并填写综述主题。")}), 400
+        if not (names or picked) or not topic:
+            return jsonify({"ok": False, "error": t("review:error.need_scope_and_topic")}), 400
         store = _review_store()
-        project_id = store.create(name=str(payload.get("name") or ""), collections=names, topic=topic,
+        project_id = store.create(name=str(payload.get("name") or ""), collections=names, keys=picked, topic=topic,
                                   use_pro=_as_bool(payload.get("use_pro")))
         store.start(project_id)
         return jsonify(_review_state_payload(project_id))

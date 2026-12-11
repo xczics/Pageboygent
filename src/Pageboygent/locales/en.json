@@ -821,7 +821,10 @@
   },
   "error": {
    "run": "Error: {error}",
-   "read_collection": "Could not read the Zotero collection: {error}"
+   "read_collection": "Could not read the Zotero collection: {error}",
+   "no_usable": "No usable papers in the selected scope (papers must be tracked and have full-text Markdown)",
+   "no_scope": "Select at least one collection or enter a paper list.",
+   "need_scope_and_topic": "Select a collection or enter a paper list, and describe the review topic."
   },
   "log": {
    "collected": "Items: {items}; usable for the review: {usable}; excluded: {excluded}.",
@@ -836,7 +839,8 @@
    "read_collections": "Reading collections from Zotero: {names}",
    "sub_mention": "The review for sub-topic {label} mentions \"{mention}\", which is not among this project's papers (possibly a secondary citation; please verify)",
    "writing_final": "Writing the final review: combining {n} sub-topic reviews…",
-   "writing_sub": "Writing sub-topic review: {label} (notes: {n})"
+   "writing_sub": "Writing sub-topic review: {label} (notes: {n})",
+   "read_keys": "Hand-picked papers: {n} item keys"
   },
   "plan": {
    "detail": "Sub-topics: {n}"
@@ -854,6 +858,12 @@
   "excluded": {
    "notice": "Excluded {n} papers: {list}",
    "item": "{title} ({reason})"
+  },
+  "form": {
+   "keys_label": "Paper list",
+   "keys_help": "Optional: paste Zotero item keys (comma, space or newline separated); combined with the collections selected above",
+   "keys_placeholder": "e.g. R9JNLCDY, 4XN7JRYK",
+   "untracked_keys": "These keys are not in the database (typo or not tracked yet): {keys}"
   }
  },
  "search": {

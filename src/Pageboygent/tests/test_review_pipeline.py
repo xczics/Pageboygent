@@ -189,3 +189,41 @@ def test_review_api_end_to_end(store, monkeypatch):
     download = client.get(f"/admin-api/review/doc?project_id={pid}&path=final/review.md&download=1")
     assert download.headers["Content-Disposition"].endswith("Moon-review.md")
     assert client.get(f"/admin-api/review/doc?project_id={pid}&path=../x.md").status_code == 404
+
+
+def test_normalize_keys_accepts_lists_and_pasted_text():
+    from Pageboygent.review_pipeline import normalize_keys
+
+    assert normalize_keys(["k1", " K2 ", "", "k1"]) == ["K1", "K2"]
+    assert normalize_keys("r9jnlcdy, 4XN7JRYK\nK3；K3") == ["R9JNLCDY", "4XN7JRYK", "K3"]
+    assert normalize_keys(None) == [] and normalize_keys("  ") == []
+
+
+def test_review_from_explicit_keys_and_union_with_collections(store):
+    # 只用手选的 key：未追踪的 key 进入 excluded，其余与 Collection 走同样的规则
+    pid = store.create(name="Picked", collections=[], keys=["k2", "K1", "NOPE1234", "K1"], topic="挥发分", use_pro=False)
+    assert store.load(pid)["keys"] == ["K2", "K1", "NOPE1234"]          # 存进 project.json，续跑时还在
+    store.start(pid)
+    project = _wait(store, pid)
+    assert project["status"] == "done", project.get("error")
+    assert {m["key"] for m in project["papers"].values()} == {"K1", "K2"}
+    assert {e["key"] for e in project["excluded"]} == {"NOPE1234"}
+    # Collection + 手选 key：取并集、去重
+    from Pageboygent.review_pipeline import collect_keys
+
+    assert collect_keys(store.backend, ["Moon"], ["K2", "EXTRA"]) == ["K1", "K2", "K3", "K404", "EXTRA"]
+
+
+def test_review_api_accepts_keys(monkeypatch, tmp_path):
+    from Pageboygent import review_pipeline, ui
+
+    st = ReviewProjectStore(directory=tmp_path / "p", backend=FakeBackend(), runner_factory=lambda s, pid: None)
+    monkeypatch.setattr(review_pipeline, "get_store", lambda: st)
+    monkeypatch.setattr(st, "start", lambda project_id, **kw: None)
+    client = ui.create_storage_admin_app().test_client()
+    preview = client.post("/admin-api/review/preview", json={"keys": "K1, K3 , BADKEY99"}).get_json()
+    assert preview["items"] == 3 and preview["usable"] == 1 and preview["untracked_keys"] == ["BADKEY99"]
+    assert client.post("/admin-api/review/preview", json={}).status_code == 400          # 两样都没给
+    assert client.post("/admin-api/review/create", json={"keys": ["K1"]}).status_code == 400   # 缺主题
+    created = client.post("/admin-api/review/create", json={"keys": ["k1", "K2"], "topic": "挥发分"}).get_json()
+    assert st.load(created["project"]["id"])["keys"] == ["K1", "K2"]

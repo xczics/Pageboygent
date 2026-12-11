@@ -151,7 +151,10 @@
   },
   "error": {
    "run": "出错：{error}",
-   "read_collection": "读取 Zotero Collection 失败：{error}"
+   "read_collection": "读取 Zotero Collection 失败：{error}",
+   "no_usable": "所选范围中没有可用的文献（需要已被追踪且有全文 Markdown）",
+   "no_scope": "请至少选择一个 Collection，或填写文献列表。",
+   "need_scope_and_topic": "请选择 Collection 或填写文献列表，并填写综述主题。"
   },
   "log": {
    "collected": "共 {items} 个条目，{usable} 篇可用于综述，{excluded} 篇被排除。",
@@ -166,7 +169,8 @@
    "read_collections": "从 Zotero 读取 Collection：{names}",
    "sub_mention": "子课题 {label} 的综述提到了不在本项目文献中的 \"{mention}\"（可能是转引，请核实）",
    "writing_final": "撰写最终综述：整合 {n} 篇子课题综述……",
-   "writing_sub": "撰写子课题综述：{label}（{n} 篇笔记）"
+   "writing_sub": "撰写子课题综述：{label}（{n} 篇笔记）",
+   "read_keys": "手选文献：{n} 个条目 key"
   },
   "plan": {
    "detail": "{n} 个子课题"
@@ -184,6 +188,12 @@
   "excluded": {
    "notice": "{n} 篇被排除：{list}",
    "item": "{title}（{reason}）"
+  },
+  "form": {
+   "keys_label": "文献列表",
+   "keys_help": "可选：粘贴 Zotero 条目 key（逗号、空格或换行分隔），与上面选中的 Collection 取并集",
+   "keys_placeholder": "例如：R9JNLCDY, 4XN7JRYK",
+   "untracked_keys": "这些 key 不在数据库中（拼错或尚未追踪）：{keys}"
   }
  },
  "search": {

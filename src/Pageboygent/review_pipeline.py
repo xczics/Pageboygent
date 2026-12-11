@@ -302,6 +302,36 @@ class PipelineCancelled(Exception):
     pass
 
 
+_KEY_SPLIT = re.compile(r"[\s,;，；、]+")
+
+
+def normalize_keys(raw: Any) -> list[str]:
+    """手选文献的 Zotero 条目 key：接受列表或用逗号 / 空白 / 换行分隔的字符串；去空、转大写、去重（保持顺序）。"""
+    if not raw:
+        return []
+    items = raw if isinstance(raw, (list, tuple)) else _KEY_SPLIT.split(str(raw))
+    out = []
+    for item in items:
+        for part in _KEY_SPLIT.split(str(item or "")):
+            part = part.strip().upper()
+            if part:
+                out.append(part)
+    return list(dict.fromkeys(out))
+
+
+def collect_keys(backend: "ReviewBackend", collections: list[str], keys: list[str], log=None) -> list[str]:
+    """综述的文献范围：各 Collection 里的条目 + 手选的条目 key，去重后保持顺序（Collection 在前）。"""
+    if collections and log:
+        log("system", t("review:log.read_collections", names=", ".join(collections)))
+    out: list[str] = []
+    for name in collections:
+        out.extend(backend.collection_keys(name))
+    if keys and log:
+        log("system", t("review:log.read_keys", n=len(keys)))
+    out.extend(keys)
+    return list(dict.fromkeys(out))
+
+
 class ReviewRunner:
     """执行（或续跑）一个项目。每一步完成后立即落盘；已完成的产物直接复用。"""
 
@@ -412,11 +442,7 @@ class ReviewRunner:
         project = self.project()
         if project.get("papers"):
             return
-        self.log("system", t("review:log.read_collections", names=', '.join(project['collections'])))
-        keys: list[str] = []
-        for name in project["collections"]:
-            keys.extend(self.backend.collection_keys(name))
-        keys = list(dict.fromkeys(keys))
+        keys = collect_keys(self.backend, project.get("collections") or [], project.get("keys") or [], log=self.log)
         found = self.backend.papers_by_keys(keys)
         papers: dict[str, dict] = {}
         excluded: list[dict] = []
@@ -430,7 +456,7 @@ class ReviewRunner:
                 meta["ref"] = self.backend.bibliography(key)
                 papers[str(meta["pid"])] = meta
         if not papers:
-            raise ValueError(t("所选 Collection 中没有可用的文献（需要已被追踪且有全文 Markdown）"))
+            raise ValueError(t("review:error.no_usable"))
         self.update(lambda p: p.update(papers=papers, excluded=excluded))
         self.log("system", t("review:log.collected", items=len(keys), usable=len(papers), excluded=len(excluded)))
 
@@ -675,12 +701,15 @@ class ReviewProjectStore:
         project = project or self.load(project_id)
         return project.get("status", "idle")
 
-    def create(self, *, name: str, collections: list[str], topic: str, use_pro: bool) -> str:
+    def create(self, *, name: str, collections: list[str], topic: str, use_pro: bool,
+               keys: list[str] | None = None) -> str:
+        """新建综述项目。文献来源：collections（整个 Collection，含子集合）与 keys（手选的 Zotero 条目 key）取并集。"""
         project_id = uuid.uuid4().hex[:12]
         model = get_config("model_name_professional") if use_pro else get_config("model_name_cheap")
         project = {
             "id": project_id, "name": name.strip() or topic.strip()[:30], "created_at": _now(), "updated_at": _now(),
-            "slug": slugify(name or topic, project_id), "collections": collections, "topic": topic.strip(),
+            "slug": slugify(name or topic, project_id), "collections": collections, "keys": normalize_keys(keys),
+            "topic": topic.strip(),
             "use_pro": use_pro, "model": model, "status": "idle", "stage": "collect", "error": "",
             "papers": {}, "excluded": [], "plan": None, "progress": {}, "usage": {}, "current_stage_key": None,
             "trace": [],

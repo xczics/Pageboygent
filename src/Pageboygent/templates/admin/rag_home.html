@@ -1737,6 +1737,8 @@
                 tr('<label class="rv-label">Collection(s)<span class="rv-help">包含子集合；只使用已被追踪且有全文的文献</span></label>') +
                 tr('<input class="form-control form-control-sm" id="rv-filter" placeholder="筛选 Collection…" style="margin-bottom:6px;">') +
                 tr('<div class="rv-collections" id="rv-collections"><div class="empty-tip">正在从 Zotero 读取 Collection…</div></div>') +
+                '<label class="rv-label">' + esc(tr('review:form.keys_label')) + '<span class="rv-help">' + esc(tr('review:form.keys_help')) + '</span></label>' +
+                '<textarea class="form-control form-control-sm" name="keys" rows="2" spellcheck="false" placeholder="' + esc(tr('review:form.keys_placeholder')) + '"></textarea>' +
                 tr('<label class="rv-label">综述主题<span class="rv-help">写清楚综述要回答的问题、范围与侧重点</span></label>') +
                 tr('<textarea class="form-control" name="topic" rows="4" placeholder="例如：太阳系岩质星体中度挥发性元素亏损的现象与机制，侧重同位素证据与形成阶段的约束"></textarea>') +
                 tr('<label class="rv-label">写作模型</label>') +
@@ -1755,8 +1757,9 @@
                 const out = document.getElementById('rv-preview');
                 out.textContent = tr('正在统计…');
                 try {
-                    const d = await api('/admin-api/review/preview', { collections: selected() });
-                    out.innerHTML = '<strong>' + d.usable + tr('</strong> 篇可用（共 ') + d.items + tr(' 个条目；') + d.no_fulltext + tr(' 篇无全文，') + d.untracked + tr(' 个未被追踪）');
+                    const d = await api('/admin-api/review/preview', { collections: selected(), keys: form.keys.value });
+                    out.innerHTML = '<strong>' + d.usable + tr('</strong> 篇可用（共 ') + d.items + tr(' 个条目；') + d.no_fulltext + tr(' 篇无全文，') + d.untracked + tr(' 个未被追踪）') +
+                        (d.untracked_keys && d.untracked_keys.length ? '<br>' + esc(tr('review:form.untracked_keys', { keys: d.untracked_keys.join(', ') })) : '');
                 } catch (e) { out.textContent = e.message; }
             });
             form.addEventListener('submit', async (event) => {
@@ -1764,7 +1767,7 @@
                 renderError('');
                 try {
                     const d = await api('/admin-api/review/create', {
-                        name: form.name.value, topic: form.topic.value, collections: selected(),
+                        name: form.name.value, topic: form.topic.value, collections: selected(), keys: form.keys.value,
                         use_pro: form.querySelector('input[name="model"]:checked').value === 'pro',
                     });
                     projectId = d.project.id;
